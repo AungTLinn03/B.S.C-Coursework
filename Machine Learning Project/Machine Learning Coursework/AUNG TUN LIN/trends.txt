@@ -1,0 +1,360 @@
+import pandas as pd
+import numpy as np
+from sklearn.compose import ColumnTransformer #Data preprocessing using ColumnTransformer
+from sklearn.model_selection import train_test_split, GridSearchCV #Splitting the data into training and testing sets
+from sklearn.preprocessing import StandardScaler, LabelEncoder, OneHotEncoder#Defining machine learning models
+from sklearn.impute import SimpleImputer
+import matplotlib.pyplot as plt # Plotting and visualizing results if needed
+import seaborn as sns
+from sklearn.model_selection import KFold
+from sklearn.model_selection import cross_val_score
+from sklearn.neural_network import MLPRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.svm import SVR
+from sklearn.metrics import mean_squared_error, r2_score
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import Normalizer, StandardScaler, RobustScaler, MinMaxScaler
+from sklearn.linear_model import Ridge, Lasso
+from plotly.subplots import make_subplots
+import plotly.graph_objects as go
+import plotly.express as px
+
+df = pd.read_csv('IBM_CHRN_CSV.csv') #Reading data from a CSV file into a Pandas DataFrame
+df.head()#Displaying the first few rows of the DataFrame to inspect the data
+df.shape #Checking the dimensions of the DataFrame
+df.describe()#Generating descriptive statistics for the DataFrame
+df.duplicated().sum()#Checking for and counting duplicate rows in the DataFrame
+df.info() #  Displaying concise information about the DataFrame
+df["SeniorCitizen"]= df["SeniorCitizen"].map({0: "No", 1: "Yes"})
+df.head()
+column_name ='TechSupport'# Specifying the column name for analysis
+print(df.columns)# Printing the names of all columns in the DataFrame
+print(df.shape)# Printing the dimensions
+df.head # The head() function is used to show a snapshot of the dataset
+print(df.columns) # Printing the names of all columns in the DataFrame
+
+g_labels = ['Male', 'Female']
+c_labels = ['No', 'Yes']
+# Create subplots: use 'domain' type for Pie subplot
+fig = make_subplots(rows=1, cols=2, specs=[[{'type':'domain'}, {'type':'domain'}]])
+fig.add_trace(go.Pie(labels=g_labels, values=df['gender'].value_counts(), name="Gender"),
+              1, 1)
+fig.add_trace(go.Pie(labels=c_labels, values=df['Churn'].value_counts(), name="Churn"),
+              1, 2)
+
+# Use `hole` to create a donut-like pie chart
+fig.update_traces(hole=.4, hoverinfo="label+percent+name", textfont_size=16)
+
+fig.update_layout(
+    title_text="Gender and Churn Distributions",
+    # Add annotations in the center of the donut pies.
+    annotations=[dict(text='Gender', x=0.19, y=0.5, font_size=20, showarrow=False),
+                 dict(text='Churn', x=0.80, y=0.5, font_size=20, showarrow=False)])
+fig.show()
+# Creating a heatmap to visualize the correlation matrix
+# Generating a heatmap using seaborn's heatmap function
+data = pd.read_csv('IBM_CHRN_CSV.csv')
+plt.figure(figsize=(20,16))
+sns.heatmap(data.corr(numeric_only=True), annot=True, fmt=".2f")
+plt.title('Heatmap of Correlation Matrix') # Adding a title to the heatmap
+plt.show() # Displaying the heatmap
+fig = px.histogram(df, x="Churn", color="Contract", barmode="group", title="<b>Customer contract distribution<b>")
+fig.update_layout(width=700, height=500, bargap=0.1)
+fig.show()
+sns.set_context("paper",font_scale=1.1)
+ax = sns.kdeplot(df.MonthlyCharges[(df["Churn"] == 'No') ],
+                color="green", shade = True)
+ax = sns.kdeplot(df.MonthlyCharges[(df["Churn"] == 'Yes') ],
+                ax =ax, color="yellow", shade= True)
+ax.legend(["Not Churn","Churn"],loc='upper right')
+ax.set_ylabel('Density')
+ax.set_xlabel('Monthly Charges')
+ax.set_title('Distribution of monthly charges by churn')
+plt.figure(figsize=(25, 10))
+
+corr = df.apply(lambda x: pd.factorize(x)[0]).corr()
+
+mask = np.triu(np.ones_like(corr, dtype=bool))
+
+ax = sns.heatmap(corr, mask=mask, xticklabels=corr.columns, yticklabels=corr.columns, annot=True, linewidths=.2, cmap='coolwarm', vmin=-1, vmax=1)
+
+# Identify categorical columns
+categorical_columns = df.select_dtypes(include=['object']).columns
+
+# Apply one-hot encoding to categorical columns
+df = pd.get_dummies(df, columns=categorical_columns, drop_first=True)
+
+# Handle missing values
+# Assuming you want to impute missing values with the mean
+imputer = SimpleImputer(strategy='mean')
+df_imputed = pd.DataFrame(imputer.fit_transform(df), columns=df.columns)
+
+# Convert Target Variable to Numeric
+# Assuming 'MonthlyCharges' is the target variable
+target_variable = 'MonthlyCharges'
+df_imputed[target_variable] = pd.to_numeric(df_imputed[target_variable], errors='coerce')
+X = df_imputed.drop(target_variable, axis=1)# df_imputed is assumed to be a DataFrame with imputed values
+y = df_imputed[target_variable]# Extracting the target variable (y
+#print(X.dtypes)
+print(y)
+#y.info()
+X_train, X_test, y_train, y_test = train_test_split(X,y, test_size=0.2, random_state=0)# Splitting the data into training and testing sets
+def distplot(feature, frame, color='r'):
+    plt.figure(figsize=(8,3))
+    plt.title("Distribution for {}".format(feature))
+    ax = sns.distplot(frame[feature], color= color)
+num_cols = ["tenure", 'MonthlyCharges']
+for feat in num_cols: distplot(feat, df)
+scaler = StandardScaler()# Creating a StandardScaler for feature scaling
+X_scaled = scaler.fit_transform(X)# Scaling the features using StandardScaler
+model = LinearRegression()
+model = Ridge(alpha=1.0, max_iter=10000)
+model = Lasso(alpha=1.0, max_iter=10000)
+
+# Setting up k-fold cross-validation with 3 splits using KFold
+skf_LR = KFold(n_splits=3, shuffle=True, random_state=0)
+# Evaluating the model using cross-validation and calculating mean and standard deviation of scores
+skf_results_LR = cross_val_score(model, X_scaled, y, cv=skf_LR, n_jobs=-1)
+print("Original Linear Regression Score: %.2f%% (%.2f%%)" % (skf_results_LR.mean()*100, skf_results_LR.std()*100))
+# For Random Forest Regressor Cross-validation
+skf_RFR = KFold(n_splits=3, shuffle=True, random_state=0)
+# RandomForestRegressor() creates an instance of the model
+skf_results_RFR = cross_val_score(RandomForestRegressor(), X, y, cv=skf_RFR, n_jobs=-1)
+print("Original Random Forest Regressor Score: %.2f%% (%.2f%%)" % (skf_results_RFR.mean()*100, skf_results_RFR.std()*100))
+# For Support Vector Machine Regressor Cross-validation
+skfold_SVR = KFold(n_splits=3, shuffle=True, random_state=0)
+#SVR() creates an instance of the Support Vector Machine Regressor
+skfold_results_SVR = cross_val_score(SVR(), X, y, cv=skfold_SVR, n_jobs=-1)
+print("Original SVR Score: %.2f%% (%.2f%%)" % (skfold_results_SVR.mean()*100, skfold_results_SVR.std()*100))
+# For MLP Regressor Cross-validation
+
+# skf_MLPreg = KFold(n_splits=3, shuffle=True, random_state=0)
+# # MLPRegressor() creates an instance of the Multi-layer Perceptron Regressor
+# skf_results_MLPreg = cross_val_score(MLPRegressor(), X, y, cv=skf_MLPreg, n_jobs=-1)
+# print("Original MLP Regressor Score: %.2f%% (%.2f%%)" % (skf_results_MLPreg.mean()*100, skf_results_MLPreg.std()*100))
+#Training and Testing data are Standardise using different scalers
+scalers = {
+    'StandardScaler': StandardScaler(),
+    'MinMaxScaler': MinMaxScaler(),
+    'RobustScaler': RobustScaler(),
+    'Normalizer': Normalizer()
+}
+# Dictionary of machine learning models
+# data scaling 
+
+models = {
+    'Linear Regression': LinearRegression(),
+    'Random Forest Regressor': RandomForestRegressor(),
+    'Support Vector Regression': SVR()
+}
+
+# Hyperparameter grid for model tuning
+param_hy_grid = {
+    'Linear Regression': {
+        'fit_intercept': [True, False],
+        'normalize': [True, False]
+    },
+
+    'Random Forest Regressor': {
+        'n_estimators': [50, 100, 150],
+        'max_depth': [None, 10, 20],
+        'min_samples_split': [2, 5, 10],
+        'min_samples_leaf': [1, 2, 4]
+    },
+
+    'Support Vector Regression': {
+        'C': [0.1, 1, 10],
+        'kernel': ['linear', 'poly', 'rbf'],
+        'degree': [2, 3],
+        'gamma': ['scale', 'auto']
+    }
+}
+# Define a transformer for numeric columns
+numeric_features = X.select_dtypes(include=['float64', 'int64']).columns
+numeric_transformer = Pipeline(steps=[
+    ('imputer', SimpleImputer(strategy='mean')),  # Impute missing values with the mean
+    ('scaler', StandardScaler()),  # Standardize features by removing the mean and scaling to unit variance
+    ('robust_scaler', RobustScaler())  # Scale features using statistics that are robust to outliers
+])
+
+# Define a transformer for categorical columns
+categorical_features = X.select_dtypes(include=['object']).columns# Creating a transformer pipeline for categorical features
+categorical_transformer = Pipeline(steps=[
+    ('onehot', OneHotEncoder(drop='first', sparse=False))# Using OneHotEncoder to convert categorical features into numerical format
+
+])
+
+# Combine transformers using ColumnTransformer
+# 'num' transformer applies numeric_transformer to numeric features
+# 'cat' transformer applies categorical_transformer to categorical features
+preprocessor = ColumnTransformer(
+    transformers=[
+        ('num', numeric_transformer, numeric_features),
+        ('cat', categorical_transformer, categorical_features)
+    ])
+
+
+# Function to evaluate a machine learning model with different scalers
+    # Creating a pipeline with the specified scaler and the model
+def evaluate_model_with_scaler(model, scaler, X, y):
+    model_pipeline = Pipeline([
+        ('scaler', scaler),
+        ('model', model)
+    ])
+# Fitting the model pipeline on the training data
+   
+    model_pipeline.fit(X_train, y_train)
+    predictions = model_pipeline.predict(X_test)# Making predictions on the test data
+   # Calculating Mean Squared Error (MSE) and R2 Score for evaluation
+    mse = mean_squared_error(y_test, predictions)
+    r2 = r2_score(y_test, predictions)
+
+    print(f"{model.__class__.__name__} with {scaler.__class__.__name__} scaler has:")
+    print(f"  - Mean Squared Error (MSE): {mse}")
+    print(f"  - R2 Score: {r2}")
+    print("-" * 30)
+
+# Usage
+for scaler_name, scaler_instance in scalers.items():
+    for model_name, model_instance in models.items():
+        evaluate_model_with_scaler(model_instance, scaler_instance, X, y)
+
+# Function to perform model training and evaluation
+def train_and_evaluate_model(model, X_train_scaled, X_test_scaled, y_train, y_test, param_hy_grid):
+    print(f"Training and evaluating {model.__class__.__name__}")
+
+    # Train the model using the scaled training data
+    model.fit(X_train_scaled, y_train)
+
+    # Predict the test data using the trained model
+    y_pred = model.predict(X_test_scaled)
+
+    # Calculate the mean squared error and R2 score
+    mse = mean_squared_error(y_test, y_pred)
+    r2 = r2_score(y_test, y_pred)
+
+    print(f"MSE: {mse:.4f}, R2 Score: {r2:.4f}")
+
+    # Perform hyperparameter tuning if applicable
+    if model.__class__.__name__ in param_hy_grid:
+        grid_search = GridSearchCV(model, param_hy_grid[model.__class__.__name__], cv=5, scoring='neg_mean_squared_error', n_jobs=-1)
+        grid_search.fit(X_train_scaled, y_train)
+        best_params = grid_search.best_params_
+
+        # Create a new model with the best parameters and fit it to the training data
+        tuned_model = model.set_params(**best_params)
+        tuned_model.fit(X_train_scaled, y_train)
+        
+        y_pred_tuned = tuned_model.predict(X_test_scaled)
+
+        # Calculate metrics for the tuned model
+        mse_tuned = mean_squared_error(y_test, y_pred_tuned)
+        r2_tuned = r2_score(y_test, y_pred_tuned)
+
+        # Store the best parameters and the best score for the current model
+        model_results = {
+            'best_params': best_params,
+            'best_score': grid_search.best_score_,
+            'mse': mse,
+            'r2': r2
+        }
+
+        return model_results
+    else:
+        return {'mse': mse, 'r2': r2}
+# Initialize dictionaries to store results
+results_t_t = {}
+
+# Model dictionary, where 'n_model' is the name of the model, and 'model' is the model itself.
+for n_model, model in models.items():
+    # Create a new dictionary for storing scaler-specific results for the current model
+    scaler_results = {}
+
+    # Split the data into training and testing sets
+    # Scale the features
+    for scaler_name, scaler in scalers.items():
+        X_train_scaled = scaler.fit_transform(X_train)
+        X_test_scaled = scaler.transform(X_test)
+        # Train and evaluate the model
+        model_results = train_and_evaluate_model(model, X_train_scaled, X_test_scaled, y_train, y_test, param_hy_grid)
+        
+        # Store results in the scaler_results dictionary
+        scaler_results[scaler_name] = model_results
+
+    # Store the scaler_results dictionary in the results_t_t dictionary
+    results_t_t[n_model] = scaler_results
+    
+# Print the results
+for model_name, scaler_results in results_t_t.items():# Iterating over models and their results in a dictionary
+    print(f"Results for {model_name}:")
+        # Iterating over scalers and model metrics in the inner dictionary
+    for scaler_name, model_metrics in scaler_results.items():
+        print(f"Scaler: {scaler_name}, MSE: {model_metrics['mse']:.4f}, R2: {model_metrics['r2']:.4f}")
+    # Checking if there are 'best_params' in the model_metrics
+        if 'best_params' in model_metrics:
+            print(f"Best Parameters: {model_metrics['best_params']}")
+            print(f"Best Score: {model_metrics['best_score']:.4f}")
+
+# Creating an empty DataFrame to store model comparison results
+model_comparison = pd.DataFrame(columns=['Model', 'Scaler', 'MSE', 'R2 Score'])
+# Iterating over different scalers
+for scaler_name, scaler in scalers.items():
+    X_train_scaled = scaler.fit_transform(X_train)
+    X_test_scaled = scaler.transform(X_test)
+# Iterating over different models
+    for model_name, model in models.items():
+        # Train and evaluate the model
+        model_results = train_and_evaluate_model(model, X_train_scaled, X_test_scaled, y_train, y_test, param_hy_grid)#storing the results in model_results
+        model_comparison = pd.concat([model_comparison, pd.DataFrame({'Model': [model_name], 'Scaler': [scaler_name], 'MSE': [model_results['mse']], 'R2 Score': [model_results['r2']]})], ignore_index=True)
+# Print out the best model name, scaler, and their score results in percentage
+for model_name, model_results in results_t_t.items():
+    for scaler_name, metrics in model_results.items():
+                # Calculating MSE percentage and R2 percentage
+        mse_percentage = (metrics['mse'] / np.mean(y_test)) * 100
+        r2_percentage = metrics['r2'] * 100
+                # Printing the results
+        print(f"{model_name} with {scaler_name}: MSE %: {mse_percentage:.2f}, R2 %: {r2_percentage:.2f}")
+# Sorting the model comparison DataFrame by R2 Score in descending order
+model_comparison.sort_values(by='R2 Score', ascending=False, inplace=True)
+# Printing the sorted model comparison DataFrame
+print(model_comparison)
+# Set custom style using seaborn
+sns.set(style='darkgrid')
+
+# Plotting model comparison
+fig, axes = plt.subplots(nrows=2, ncols=len(models), figsize=(15, 8), sharey='row')
+fig.suptitle('Model Comparison', fontsize=16, weight='bold')
+# Iterating over model groups in the sorted model comparison DataFrame
+for i, (model_name, model_scaler_results) in enumerate(model_comparison.groupby('Model')):
+    # Plotting Mean Squared Error (MSE)
+    axes[0, i].bar(model_scaler_results['Scaler'], model_scaler_results['MSE'], color='blue')
+    axes[0, i].set_ylabel('Mean Squared Error (MSE)', fontsize=12)
+    axes[0, i].set_title(f'{model_name} - MSE', fontsize=14, weight='bold')
+    axes[0, i].grid(axis='y', linestyle='--', alpha=0.7)
+
+    # Plot R2 Score
+    axes[1, i].bar(model_scaler_results['Scaler'], model_scaler_results['R2 Score'], color='green')
+    axes[1, i].set_ylabel('R2 Score', fontsize=12)
+    axes[1, i].set_title(f'{model_name} - R2 Score', fontsize=14, weight='bold')
+    axes[1, i].grid(axis='y', linestyle='--', alpha=0.7)
+
+# Rotate x-axis labels for better readability
+for ax in axes.flat:
+    ax.set_xticklabels(ax.get_xticklabels(), rotation=45, ha='right', fontsize=10)
+
+# Adjust layout
+plt.tight_layout(rect=[0, 0.03, 1, 0.95])
+
+# Show the plot
+plt.show()
+# Plot the model comparison R2 score results
+plt.figure(figsize=(12, 6))
+sns.barplot(x='Model', y='R2 Score', hue='Scaler', data=model_comparison)
+plt.title('Model Comparison - R2 Score')
+plt.show()
+# Plot the model comparison MSE results
+plt.figure(figsize=(12, 6))
+sns.barplot(x='Model', y='MSE', hue='Scaler', data=model_comparison)
+plt.title('Model Comparison - MSE')
+plt.show()
